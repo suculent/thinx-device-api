@@ -276,7 +276,11 @@ module.exports = class THiNX extends EventEmitter {
                 };
                 if (process.env.ENVIRONMENT !== "test") {
                   console.log("ℹ️ [info] Starting HTTPS server on " + app_config.secure_port + "...");
-                  https.createServer(ssl_options, app).listen(app_config.secure_port, "0.0.0.0");
+                const httpsServer = https.createServer(ssl_options, app);
+  httpsServer.setTimeout(120000); // 2 minutes
+  httpsServer.headersTimeout = 120000; // 2 minutes
+  httpsServer.maxHeaderSize = 8192; // limit header size
+  httpsServer.listen(app_config.secure_port, "0.0.0.0");
                 }
               } else {
                 console.log("☣️ [error] SSL certificate loading or verification FAILED! Check your configuration!");
