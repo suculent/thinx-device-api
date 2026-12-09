@@ -197,7 +197,7 @@ After the submodule's working branch lands on its remote AND the parent's pointe
 - `.planning/runbooks/swarm.md` — sibling runbook (swarm host autoredeploy recovery; format precedent).
 - `.planning/runbooks/websocket-handshake.md` — sibling runbook (rtm WS handshake; operator-tone precedent).
 - `.planning/runbooks/managed-logs-redaction.md` — sibling runbook (CouchDB PII redaction; operator-procedure precedent).
-- `AGENTS.md` (parent root) — dependency lock rationale (e.g., chai-http v5 lock) — consult before any v1.x phase touches `package.json` in either repo.
+- `AGENTS.md` (parent root) — dependency lock rationale (e.g., chai-http v5 lock) — consult before any v1.x phase touches `package.json` in either repo. In particular, AGENTS.md § "ws — the worker's override is a HARDCODED pin" records that a `ws` security bump must manually edit `services/worker`'s `overrides.ws` literal (the API/`base` `"$ws"` follow-trick cannot reach the worker, which has no direct `ws` dep) — do not let a cross-project `ws` bump skip the worker.
 
 ---
 

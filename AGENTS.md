@@ -204,6 +204,27 @@ Upgrading would require:
 
 **Trigger to reconsider:** only if Snyk/Dependabot flags a CVE in `superagent` v3 (the underlying transitive dep).
 
+### ws — the worker's override is a HARDCODED pin; bump it by hand on every ws security update
+
+`ws` is bumped across **three** repos together (root API, `base`, `services/worker`). The API and
+`base` both carry a **direct** `ws` dependency plus `"overrides": { "ws": "$ws" }`, so bumping the
+one direct `"ws": "<version>"` line auto-propagates to every transitive `ws` (including the one
+`socket.io` → `engine.io` pulls in). The **worker has no direct `ws` dependency** — `socket.io`
+pulls it transitively — so the `"$ws"` follow-trick has nothing to follow. Its override is therefore
+a **literal version string**: `services/worker/package.json` → `"overrides": { "ws": "8.23.1", … }`
+(current pin, set 2026-12-09, resolving the ws many-headers memory-exhaustion / unhandled-upgrade /
+unbounded auto-pong DoS advisories).
+
+**Consequence / trigger:** the next `ws` security bump updates the API and `base` by editing one line
+each, but the **worker will silently stay on its hardcoded pin** unless you also edit that literal.
+On every `ws` bump: (1) bump the API + `base` direct `"ws"` lines, (2) **edit `services/worker`'s
+`overrides.ws` literal to the same version**, (3) regenerate each lockfile
+(`npm install --package-lock-only`) and confirm a single deduped `ws` resolves everywhere
+(`node -e` over `package-lock.json`, or `npm ls ws`), (4) commit each submodule on its deploy branch
+(worker/base deploy from **`main`**, API from `thinx-staging`) and bump the parent submodule pointers.
+(JSON can't hold an inline comment, which is why this lives here and not next to the line.) See also
+`.planning/runbooks/cross-project-dependency-coordination.md`.
+
 ### Builder base images — 22.04 is the ceiling, do NOT bump past it
 
 Current state (check the `FROM` line before trusting this list):
