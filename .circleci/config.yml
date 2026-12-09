@@ -296,6 +296,31 @@ jobs:
           path: services/console/vue/cypress/videos
           destination: cypress-videos
 
+  # Phase 2 (TOOL-01/TOOL-05, D-03/D-05): gates the dual-dist image on the Vue 3
+  # workspace (services/console/vue/next). vue-console-registry and vue-console-hub
+  # require it next to test-vue-console. Like test-vue-console it needs no context:
+  # --ignore-scripts keeps third-party lifecycle scripts out of the install, and no
+  # registry, Hub, Snyk or Slack credential may be in its environment.
+  test-vue-next:
+    docker:
+      - image: thinxcloud/console-build-env:vue
+    steps:
+      - checkout
+      - run:
+          name: Fetch the console submodule
+          command: |
+            git submodule sync -- services/console && git submodule update --init -- services/console
+      - run:
+          name: Vue 3 install, unit tests, build and contract tests (TOOL-01/TOOL-05)
+          command: |
+            cd services/console/vue/next
+            yarn install --frozen-lockfile --ignore-scripts
+            yarn test:unit
+            NODE_ENV=production yarn build
+            yarn test:contract
+            cd ..
+            node scripts/check-vue2-constructs.cjs
+
   # 48-REVIEW WR-02: gates the Legacy image on the Legacy unit tests. requires
   # cannot cross workflows, so test-vue-console (workflow main) cannot gate the
   # builds in legacy-console; this job runs inside that workflow and both
@@ -988,6 +1013,16 @@ workflows:
                 - thinx-staging
                 - main
 
+      # Phase 2 (D-03/D-05): same branch union as test-vue-console, so it is never
+      # skipped on a branch where a Vue image publishes.
+      - test-vue-next:
+          filters:
+            branches:
+              only:
+                - thinx-console
+                - thinx-staging
+                - main
+
       - build-vue-console:
           name: vue-console-registry
           publish: registry
@@ -997,6 +1032,7 @@ workflows:
             - console
           requires:
             - test-vue-console
+            - test-vue-next
           filters:
             branches:
               only:
@@ -1012,6 +1048,7 @@ workflows:
             - console
           requires:
             - test-vue-console
+            - test-vue-next
           filters:
             branches:
               only:
