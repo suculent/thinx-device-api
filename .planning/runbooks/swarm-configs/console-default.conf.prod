@@ -1,3 +1,13 @@
+# NOT LIVE until Phase 8: snapshot of the dark-delivery edit; the running gluster-canonical default.conf is unchanged (D-07).
+# Dark-delivery seam (v2.0 TOOL-07). Cookie thx_console=next serves the Vue 3 dist; every other
+# request (default) serves Vue 2. conf.d is included inside http{}, so map is legal at top level.
+# nginx -t does not check that either root exists, so this is safe on an image without html-next.
+# The map output is a fixed two-literal allow-list: the cookie value never reaches a filesystem path.
+map $cookie_thx_console $console_root {
+    default  /usr/share/nginx/html;
+    "next"   /usr/share/nginx/html-next;
+}
+
 server {
     listen       80;
     listen  [::]:80;
@@ -44,7 +54,7 @@ server {
     }
 
     location / {
-        root   /usr/share/nginx/html;
+        root   $console_root;
         index  index.html index.htm;
     }
 
