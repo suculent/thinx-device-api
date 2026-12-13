@@ -164,6 +164,9 @@ habits live. Read them before touching the swarm; never copy their contents into
   correct locations). A device map is a planned feature built on reported or IP-inferred locations; IP inference needs
   real client IPs first (see the ingress NAT rule above). A new map must add its CSP origin on purpose. The legacy
   console keeps `GOOGLE_MAPS_APIKEY` for its static map image.
+- The Vue console is **ESM-only** (D-08-04): no `nomodule`/legacy fallback bundle, so the supported target is modern
+  evergreen browsers (Vite 8 default baseline: Chrome/Edge 111, Firefox 114, Safari 16.4). `csp.cjs` forbids a
+  `nomodule` shim, so do not add one without a CSP change. See `services/console/README.md` § Supported browsers.
 
 ### GSD / Claude workflow
 - In auto mode the classifier blocks executor spawns for production ssh writes and denies one Bash call that both
