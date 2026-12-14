@@ -108,16 +108,34 @@ test('GitHub sha256 signatures over the raw body are checked when the source has
 
 // ---------- Repository.process_hook ----------
 
-test('ping and other non-push events are ignored', () => {
+test('ping and other non-push events are ignored', async () => {
   const repo = Object.create(Repository.prototype);
-  const r = repo.process_hook({ headers: { 'x-github-event': 'ping' }, body: { repository: { full_name: 'suculent/thinx-autoflood' } } });
+  const r = await repo.process_hook({ headers: { 'x-github-event': 'ping' }, body: { repository: { full_name: 'suculent/thinx-autoflood' } } });
   assert.equal(r, false);
 });
 
+test('findCheckouts looks only at <owner>/<udid>/<build>/<repo>/.git, asynchronously', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'thinx-repos-'));
+  try {
+    fs.mkdirSync(path.join(root, OWNER, 'udid1', 'build1', 'thinx-autoflood', '.git'), { recursive: true });
+    fs.mkdirSync(path.join(root, OWNER, 'udid1', 'build1', 'thinx-autoflood-old', '.git'), { recursive: true });
+    // deeper copies (a submodule, a nested clone) are not checkouts and are not walked
+    fs.mkdirSync(path.join(root, OWNER, 'udid1', 'build1', 'thinx-autoflood', 'lib', 'thinx-autoflood', '.git'), { recursive: true });
+    fs.mkdirSync(path.join(root, OWNER, 'udid2', 'build2', 'thinx-autoflood'), { recursive: true }); // no .git
+    const found = await Repository.findCheckouts('suculent/thinx-autoflood', root);
+    assert.deepEqual(found, [path.join(root, OWNER, 'udid1', 'build1', 'thinx-autoflood')]);
+    assert.deepEqual(await Repository.findCheckouts('suculent/thinx-autoflood', path.join(root, 'missing')), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a push queues each device of the source once, even with many checkouts', async (t) => {
-  t.mock.method(Repository, 'findAllRepositories', () => [
-    `/mnt/data/repos/${OWNER}/udid1/build1/thinx-autoflood/.git`,
-    `/mnt/data/repos/${OWNER}/udid1/build2/thinx-autoflood/.git`,
+  t.mock.method(Repository, 'findCheckouts', async () => [
+    `/mnt/data/repos/${OWNER}/udid1/build1/thinx-autoflood`,
+    `/mnt/data/repos/${OWNER}/udid1/build2/thinx-autoflood`,
   ]);
   fakeDb.users[OWNER] = { repos: { [SOURCE_ID]: autoflood } };
   const queued = [];
@@ -127,7 +145,7 @@ test('a push queues each device of the source once, even with many checkouts', a
   repo.purge_old_repos_with_full_name = () => {};
   // sources.list reads the same owner doc
   t.mock.method(Sources.prototype, 'list', (owner, cb) => cb(true, fakeDb.users[owner].repos));
-  const ok = repo.process_hook({
+  const ok = await repo.process_hook({
     headers: { 'x-github-event': 'push' },
     body: { ref: 'refs/heads/main', repository: { name: 'thinx-autoflood', full_name: 'suculent/thinx-autoflood' } },
   });
