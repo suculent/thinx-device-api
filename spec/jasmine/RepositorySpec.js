@@ -59,18 +59,18 @@ describe("Repository", function() {
     expect(watcher).to.be.an('object');
   });
 
-  it("should be able to respond to githook", function() {
+  it("should be able to respond to githook", async function() {
     watcher = new Repository(messenger, redis, queue_with_cron);
     let mock_git_message = require("../mock-git-response.json");
     let mock_git_request = {
       headers: [],
       body: mock_git_message
     };
-    let response = watcher.process_hook(mock_git_request);
+    let response = await watcher.process_hook(mock_git_request);
     expect(response).to.eq(false); // fix later
   });
 
-  it("should be able to respond to githook (invalid)", function() {
+  it("should be able to respond to githook (invalid)", async function() {
     watcher = new Repository(messenger, redis, queue_with_cron);
     let mock_git_message = require("../mock-git-response.json");
     let mock_git_request = {
@@ -78,7 +78,7 @@ describe("Repository", function() {
       body: mock_git_message
     };
     delete mock_git_request.body.repository;
-    let response = watcher.process_hook(mock_git_request);
+    let response = await watcher.process_hook(mock_git_request);
     expect(response).to.eq(false); // fix later
   });
 

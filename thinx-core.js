@@ -375,7 +375,12 @@ module.exports = class THiNX extends EventEmitter {
 
             app.use(express.json({
               limit: "2mb",
-              strict: false
+              strict: false,
+              // GitHub signs the exact bytes it sent (X-Hub-Signature-256), so the
+              // webhook keeps its raw body for Repository.validateSignature().
+              verify: (req, _res, buf) => {
+                if (/^\/(api\/)?githook\/?(\?|$)/.test(req.originalUrl || req.url || "")) req.rawBody = buf;
+              }
             }));
 
             // While testing, the rate-limiter is disabled in order to prevent blocking.
@@ -428,7 +433,9 @@ module.exports = class THiNX extends EventEmitter {
               res.status(200).end("Accepted");
               console.log("ℹ️ [info] Webhook process started...");
               if (typeof (watcher) !== "undefined") {
-                watcher.process_hook(req);
+                watcher.process_hook(req).catch((err) => {
+                  console.log(`☣️ [error] [githook] processing failed (${(err && err.name) || "error"})`);
+                });
               } else {
                 console.log("[warning] Cannot proces hook, no repository watcher in this environment.");
               }
