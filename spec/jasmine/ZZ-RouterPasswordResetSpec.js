@@ -183,6 +183,7 @@ describe("Router Password Reset (G8 regression)", function () {
           expect(message.redirectURL).to.include('/password.html?reset_key=');
           expect(message.redirectURL).to.not.include('password-reset');
           expect(message.redirectURL).to.include('owner=' + envi.dynamic.owner);
+          expect(message.redirectURL).to.include('username=' + envi.dynamic.username);
           done();
         });
       });
@@ -216,6 +217,7 @@ describe("Router Password Reset (G8 regression)", function () {
             expect(location).to.include('/password.html?reset_key=');
             expect(location).to.not.include('password-reset');
             expect(location).to.include('owner=' + envi.dynamic.owner);
+            expect(location).to.include('username=' + envi.dynamic.username);
             done();
           });
       });
@@ -224,9 +226,12 @@ describe("Router Password Reset (G8 regression)", function () {
   // Test 10 — AUTH-RESET-ORIGIN: origin-aware redirect, VUE branch.
   // When the reset is initiated WITH the `client=vue` marker (the Vue console
   // sends this from store/auth.js requestPasswordReset), the success branch
-  // must redirect to the Vue console hash route `/#/password-reset`. Same host
-  // (public_url) as legacy — only the path differs, keyed off the stored
-  // user.reset_console marker.
+  // must redirect to the Vue console hash route `/#/password-reset` on the Vue
+  // origin (app_config.console_url when set; falls back to public_url otherwise),
+  // and carry &username= so the Vue page can populate a hidden
+  // autocomplete="username" field. The host is env-dependent (console_url config),
+  // so this integration test asserts the path, owner and username — the host
+  // branch itself is covered by spec/node/PasswordResetUrl.test.js.
   it("Owner.password_reset (client=vue) redirectURL points at Vue /#/password-reset (AUTH-RESET-ORIGIN)", function (done) {
     chai.request(thx.app)
       .post('/api/user/password/reset')
@@ -245,6 +250,7 @@ describe("Router Password Reset (G8 regression)", function () {
           expect(message.redirectURL).to.be.a('string');
           expect(message.redirectURL).to.include('/#/password-reset?reset_key=');
           expect(message.redirectURL).to.include('owner=' + envi.dynamic.owner);
+          expect(message.redirectURL).to.include('username=' + envi.dynamic.username);
           done();
         });
       });
@@ -276,6 +282,7 @@ describe("Router Password Reset (G8 regression)", function () {
             }
             expect(location).to.include('/#/password-reset?reset_key=');
             expect(location).to.include('owner=' + envi.dynamic.owner);
+            expect(location).to.include('username=' + envi.dynamic.username);
             done();
           });
       });

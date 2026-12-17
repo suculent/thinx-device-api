@@ -3,6 +3,7 @@
   "transmit_key": "<Global transmit key for device environment submissions using API>",
   "version" : "2",
   "public_url": "<enter-your-console-fqdn>",
+  "console_url": "<enter-your-vue-console-fqdn; omit or set equal to public_url for a single-host deployment>",
   "api_url": "<enter-your-api-fqdn>",
   "mailgun": {
     "base_url": "<mailgun-base-url>",
