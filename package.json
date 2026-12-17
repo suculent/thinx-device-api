@@ -71,7 +71,7 @@
     "node-schedule": "^2.1.1",
     "redis": "^5.8.2",
     "rollbar": "^2.26.5",
-    "semver": "7.7.3",
+    "semver": "7.8.6",
     "sha256": "^0.2.0",
     "sillyname": "^0.1.0",
     "simple-oauth2": "^5.0.0",
