@@ -76,7 +76,13 @@ describe("Sources", function () {
           }
           expect(rsuccess).to.equal(true);
           expect(rresponse).to.be.an('object');
-          done();
+          expect(rresponse.source_ids).to.deep.equal([source_id]);
+          // The removal must really drop it (the users/edit merge used to keep it).
+          sources.list(source.owner, (lsuccess, repos) => {
+            expect(lsuccess).to.equal(true);
+            expect(Object.keys(repos || {})).to.not.include(source_id);
+            done();
+          });
         });
       });
   }, 30000);
