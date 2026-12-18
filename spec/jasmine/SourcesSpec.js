@@ -181,4 +181,12 @@ describe("Sources", function () {
     sources.removeSourcesFromOwner(owner, [source_id]);
   });
 
+  it("(13) should treat only true and \"true\" as marked private", function () {
+    expect(Sources.markedPrivate(true)).to.equal(true);
+    expect(Sources.markedPrivate("true")).to.equal(true);
+    for (const value of [false, "false", undefined, null, 1, "yes", ""]) {
+      expect(Sources.markedPrivate(value)).to.equal(false);
+    }
+  });
+
 });
