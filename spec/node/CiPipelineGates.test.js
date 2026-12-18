@@ -293,12 +293,15 @@ test("test-vue-console is defined with the console build image and no context (C
     assert.equal(job.docker[0].image, "thinxcloud/console-build-env:vue");
     assert.ok(!Object.prototype.hasOwnProperty.call(job.docker[0], "auth"), "the public image is pulled anonymously");
     const commands = runCommands(job).join("\n");
-    for (const needle of ["yarn test:unit", "yarn test:ci", "node ../src/test/deploykey.cjs", "node ../src/test/legacy-close-out.cjs", "yarn build:perf"]) {
+    // 08-04: Vue 2 retired. The collapsed single Vue 3 gate runs the unit suite, the
+    // production build and the contract tests from the promoted services/console/vue tree,
+    // plus the Legacy close-out checks. The Vue-2-only `yarn test:ci` (Cypress here) and
+    // `yarn build:perf` are gone; the authoritative Cypress oracle runs in its own stage.
+    for (const needle of ["yarn test:unit", "yarn build", "yarn test:contract", "node ../src/test/deploykey.cjs", "node ../src/test/legacy-close-out.cjs"]) {
         assert.ok(commands.includes(needle), VUE_GATE + " runs " + needle);
     }
+    assert.ok(!commands.includes("yarn test:ci") && !commands.includes("yarn build:perf"), "the retired Vue 2 commands are gone");
     assert.ok(runCommands(job).some((command) => command.includes("git submodule") && command.includes("services/console")), "the submodule step names services/console");
-    const results = (job.steps || []).filter((step) => step && typeof step === "object" && step.store_test_results);
-    assert.ok(results.some((step) => String(step.store_test_results.path).endsWith("cypress/results")), "store_test_results points at the Cypress JUnit output");
 });
 
 test("test-vue-console runs where the Vue image jobs run and they require it (CI-07)", () => {

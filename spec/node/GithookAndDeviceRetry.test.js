@@ -154,6 +154,41 @@ test('a push queues each device of the source once, even with many checkouts', a
   assert.deepEqual(queued, [['udid1', SOURCE_ID, OWNER]]);
 });
 
+test('a push to a device with several builds purges the old ones and still queues (real purge)', async (t) => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'thinx-repos-'));
+  try {
+    const oldBuild = path.join(root, OWNER, 'udid1', 'build-old');
+    const newBuild = path.join(root, OWNER, 'udid1', 'build-new');
+    fs.mkdirSync(path.join(oldBuild, 'thinx-autoflood', '.git'), { recursive: true });
+    fs.mkdirSync(path.join(newBuild, 'thinx-autoflood', '.git'), { recursive: true });
+    const past = new Date(Date.now() - 3600 * 1000);
+    fs.utimesSync(oldBuild, past, past);
+    const findCheckouts = Repository.findCheckouts;
+    t.mock.method(Repository, 'findCheckouts', (full_name) => findCheckouts(full_name, root));
+    // ownerIdFromPath expects /mnt/data/repos/<owner>/...; here the owner is the first folder under root
+    t.mock.method(Sources.prototype, 'ownerIdFromPath', (p) => path.relative(root, p).split(path.sep)[0]);
+    fakeDb.users[OWNER] = { repos: { [SOURCE_ID]: autoflood } };
+    t.mock.method(Sources.prototype, 'list', (owner, cb) => cb(true, fakeDb.users[owner].repos));
+    const queued = [];
+    const repo = Object.create(Repository.prototype);
+    repo.queue = { add: (udid, source_id, owner_id) => queued.push([udid, source_id, owner_id]) };
+    repo.devices = { udidsWithSource: (_o, _s, cb) => cb(['udid1']) };
+    const ok = await repo.process_hook({
+      headers: { 'x-github-event': 'push' },
+      body: { ref: 'refs/tags/3.0.16', repository: { name: 'thinx-autoflood', full_name: 'suculent/thinx-autoflood' } },
+    });
+    assert.equal(ok, true);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(queued, [['udid1', SOURCE_ID, OWNER]]);
+    assert.equal(fs.existsSync(oldBuild), false, 'the older build folder is purged');
+    assert.equal(fs.existsSync(newBuild), true, 'the latest build folder is kept');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // ---------- Devices.udidsWithSource ----------
 
 test('udidsWithSource reads the device list response (was misspelled "reseponse")', async () => {

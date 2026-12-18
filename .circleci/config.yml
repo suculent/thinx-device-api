@@ -258,15 +258,18 @@ jobs:
           command: circleci run release update thinx-console-vue --status=FAILED
           when: on_fail
 
-  # v1.18 CI-07 (D-01): gates the Vue image on the Vue unit suites, the Legacy
-  # unit tests, the build and the Cypress suite of the checked-out
-  # services/console submodule. vue-console-registry and vue-console-hub
-  # require it, so no Vue image is built in a pipeline whose suite is red.
-  # It needs no context: yarn runs third-party lifecycle scripts here (pinned
-  # by vue/yarn.lock, but still third-party code), so no registry, Hub, Snyk
-  # or Slack credential may be in its environment. The image is public and
-  # pulled anonymously. Cypress writes JUnit files to vue/cypress/results
-  # (cy:test:ci), stored as test results.
+  # v1.18 CI-07 (D-01) + 08-04: gates the Vue image on the Vue 3 unit suites, the
+  # build, the contract tests and the Legacy close-out checks of the checked-out
+  # services/console submodule. vue-console-registry and vue-console-hub require
+  # it, so no Vue image is built in a pipeline whose suite is red. Vue 2 was retired
+  # (08-04): the former dual jobs (test-vue-console Vue 2 + test-vue-next Vue 3) are
+  # collapsed into this single job, the promoted tree now lives at services/console/vue,
+  # and the --openssl-legacy-provider flag plus the check-vue2-constructs gate are gone.
+  # It needs no context: --ignore-scripts keeps third-party lifecycle scripts out of the
+  # install (pinned by vue/yarn.lock, but still third-party code), so no registry, Hub,
+  # Snyk or Slack credential may be in its environment. The image is public and pulled
+  # anonymously. The authoritative Cypress oracle runs in its own stage off a
+  # thinx-staging push (D3-14), not here.
   test-vue-console:
     docker:
       - image: thinxcloud/console-build-env:vue
@@ -277,49 +280,15 @@ jobs:
           command: |
             git submodule sync -- services/console && git submodule update --init -- services/console
       - run:
-          name: Vue unit tests, Legacy unit tests, build and Cypress (CI-07)
+          name: Vue 3 install, unit tests, build, contract and Legacy close-out (CI-07)
           command: |
-            export NODE_OPTIONS=--openssl-legacy-provider
             cd services/console/vue
-            yarn install --frozen-lockfile
-            LC_ALL=C yarn test:unit
-            LC_ALL=C node ../src/test/deploykey.cjs
-            LC_ALL=C node ../src/test/legacy-close-out.cjs
-            yarn build:perf
-            yarn test:ci
-      - store_test_results:
-          path: services/console/vue/cypress/results
-      - store_artifacts:
-          path: services/console/vue/cypress/screenshots
-          destination: cypress-screenshots
-      - store_artifacts:
-          path: services/console/vue/cypress/videos
-          destination: cypress-videos
-
-  # Phase 2 (TOOL-01/TOOL-05, D-03/D-05): gates the dual-dist image on the Vue 3
-  # workspace (services/console/vue/next). vue-console-registry and vue-console-hub
-  # require it next to test-vue-console. Like test-vue-console it needs no context:
-  # --ignore-scripts keeps third-party lifecycle scripts out of the install, and no
-  # registry, Hub, Snyk or Slack credential may be in its environment.
-  test-vue-next:
-    docker:
-      - image: thinxcloud/console-build-env:vue
-    steps:
-      - checkout
-      - run:
-          name: Fetch the console submodule
-          command: |
-            git submodule sync -- services/console && git submodule update --init -- services/console
-      - run:
-          name: Vue 3 install, unit tests, build and contract tests (TOOL-01/TOOL-05)
-          command: |
-            cd services/console/vue/next
             yarn install --frozen-lockfile --ignore-scripts
             yarn test:unit
             NODE_ENV=production yarn build
             yarn test:contract
-            cd ..
-            node scripts/check-vue2-constructs.cjs
+            LC_ALL=C node ../src/test/deploykey.cjs
+            LC_ALL=C node ../src/test/legacy-close-out.cjs
 
   # 48-REVIEW WR-02: gates the Legacy image on the Legacy unit tests. requires
   # cannot cross workflows, so test-vue-console (workflow main) cannot gate the
@@ -1001,21 +970,13 @@ workflows:
       #
       # The legacy console builds (console-classic-registry / -hub) follow the
       # same rule but live in the gated `legacy-console` workflow below.
-      # v1.18 CI-07: both Vue image jobs require the green test-vue-console
-      # suite, which carries the union of their branch filters (CircleCI 2.1
-      # skips a job whose required job is filtered out of the branch).
+      # v1.18 CI-07 (+ 08-04): vue-console-registry and vue-console-hub require the
+      # green test-vue-console suite (the single Vue 3 gate since the Vue 2 retirement
+      # collapsed test-vue-console + test-vue-next into one), which carries the union of
+      # their branch filters (CircleCI 2.1 skips a job whose required job is filtered out
+      # of the branch).
 
       - test-vue-console:
-          filters:
-            branches:
-              only:
-                - thinx-console
-                - thinx-staging
-                - main
-
-      # Phase 2 (D-03/D-05): same branch union as test-vue-console, so it is never
-      # skipped on a branch where a Vue image publishes.
-      - test-vue-next:
           filters:
             branches:
               only:
@@ -1032,7 +993,6 @@ workflows:
             - console
           requires:
             - test-vue-console
-            - test-vue-next
           filters:
             branches:
               only:
@@ -1048,7 +1008,6 @@ workflows:
             - console
           requires:
             - test-vue-console
-            - test-vue-next
           filters:
             branches:
               only:
