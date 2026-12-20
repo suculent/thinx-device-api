@@ -19,7 +19,13 @@ describe("Queue", function () {
         redis = redis_base.legacy();
     });
 
-    afterAll(() => {
+    // The actions queued here must not outlive the spec: since findNext reads the
+    // legacy client correctly, a later worker poll or cron tick would start a real
+    // build of envi.udid in the middle of other specs (device env, Builder).
+    afterAll(async () => {
+        const keys = [mock_udid_1, mock_udid_2, mock_udid_3].map((udid) => "queue:" + udid);
+        await Promise.all(keys.map((key) => new Promise((resolve) => redis.del(key, () => resolve()))));
+        if (queue_with_cron && queue_with_cron.schedule) queue_with_cron.schedule.cancel();
         console.log(`🚸 [chai] <<< completed Queue spec`);
     });
 
