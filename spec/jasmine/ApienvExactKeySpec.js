@@ -17,6 +17,8 @@
 // Values are synthetic; no assertion message prints a stored value.
 
 const APIEnv = require("../../lib/thinx/apienv");
+const EnvSeal = require("../../lib/thinx/envseal");
+const FakeTransit = require("../fixtures/fake-transit.js");
 const expect = require("chai").expect;
 
 const OWNER = "a".repeat(64);
@@ -87,13 +89,21 @@ describe("APIEnv exact-key overwrite (Phase 46 D-02, ENV-01)", function () {
 
   let store;
   let lib;
+  let seal;
 
   beforeEach(function () {
     store = makeStore();
     store.seed("env:" + OWNER, SEED);
     store.seed("env:" + OTHER, JSON.parse(OTHER_RECORD));
-    lib = new APIEnv(store);
+    seal = new EnvSeal({ transit: new FakeTransit() });
+    lib = new APIEnv(store, seal);
   });
+
+  // A value written by create is Transit ciphertext that opens to the given text.
+  async function expectSealedAs(stored, text, label) {
+    expect(EnvSeal.isSealed(stored), label + " is stored sealed").to.equal(true);
+    expect((await seal.open(stored)) === text, label + " opens to the new value").to.equal(true);
+  }
 
   function expectOtherUntouched() {
     expect(store.raw("env:" + OTHER) === OTHER_RECORD, "another owner's record is byte-identical").to.equal(true);
@@ -107,7 +117,7 @@ describe("APIEnv exact-key overwrite (Phase 46 D-02, ENV-01)", function () {
     expect(p.length).to.equal(4);
     expectEachOnce(p.names);
     expect(p.names.slice().sort()).to.deep.equal(["MY_WIFI", "WIFI", "WIFI_SSID", "wifi"]);
-    expect(p.byName.WIFI === V_NEW, "WIFI has the new value").to.equal(true);
+    await expectSealedAs(p.byName.WIFI, V_NEW, "WIFI");
     expect(p.byName.WIFI_SSID === V_SSID, "WIFI_SSID keeps its value").to.equal(true);
     expect(p.byName.MY_WIFI === V_MY, "MY_WIFI keeps its value").to.equal(true);
     expect(p.byName.wifi === V_LOWER, "wifi keeps its value").to.equal(true);
@@ -122,7 +132,7 @@ describe("APIEnv exact-key overwrite (Phase 46 D-02, ENV-01)", function () {
     expect(p.length).to.equal(4);
     expectEachOnce(p.names);
     expect(p.byName.WIFI === V_WIFI, "WIFI keeps its value").to.equal(true);
-    expect(p.byName.WIFI_SSID === "val-p46-ssid2", "WIFI_SSID has the new value").to.equal(true);
+    await expectSealedAs(p.byName.WIFI_SSID, "val-p46-ssid2", "WIFI_SSID");
     expectOtherUntouched();
   });
 
@@ -142,16 +152,23 @@ describe("APIEnv exact-key overwrite (Phase 46 D-02, ENV-01)", function () {
     const r = await libCreate(lib, fresh, "KEY", "v");
     expect(r.success).to.equal(true);
     expect(r.message).to.equal("KEY");
-    expect(store.raw("env:" + fresh)).to.equal('[{"KEY":"v"}]');
+    const stored = JSON.parse(store.raw("env:" + fresh));
+    expect(stored.length).to.equal(1);
+    expect(Object.keys(stored[0])).to.deep.equal(["KEY"]);
+    await expectSealedAs(stored[0].KEY, "v", "KEY");
     expectOtherUntouched();
   });
 
   it("L5 a non-string key matches by its stored property name", async function () {
     store.seed("env:" + OWNER, [{ "5": "a" }]);
     await libCreate(lib, OWNER, 5, "b");
-    expect(store.raw("env:" + OWNER)).to.equal('[{"5":"b"}]');
+    let stored = JSON.parse(store.raw("env:" + OWNER));
+    expect(stored.map((e) => Object.keys(e)[0])).to.deep.equal(["5"]);
+    await expectSealedAs(stored[0]["5"], "b", "5");
     await libCreate(lib, OWNER, 5, "c");
-    expect(store.raw("env:" + OWNER), "a second write of the same key never leaves two entries").to.equal('[{"5":"c"}]');
+    stored = JSON.parse(store.raw("env:" + OWNER));
+    expect(stored.map((e) => Object.keys(e)[0]), "a second write of the same key never leaves two entries").to.deep.equal(["5"]);
+    await expectSealedAs(stored[0]["5"], "c", "5");
     expectOtherUntouched();
   });
 
@@ -184,7 +201,7 @@ describe("router.env exact-key overwrite and envelopes (Phase 46 D-02, ENV-01)",
   function loadRouter() {
     if (ROUTES !== null) return ROUTES;
     const routes = {};
-    const app = { redis_client: routerStore };
+    const app = { redis_client: routerStore, envseal: new EnvSeal({ transit: new FakeTransit() }) };
     for (const method of ["get", "put", "post", "delete", "patch"]) {
       app[method] = (route, ...handlers) => { routes[method.toUpperCase() + " " + route] = handlers; };
     }

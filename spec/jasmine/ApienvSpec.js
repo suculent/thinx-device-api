@@ -1,6 +1,8 @@
 let Globals = require('../../lib/thinx/globals');
 const redis_client = require('redis');
 const APIEnv = require('../../lib/thinx/apienv');
+const EnvSeal = require('../../lib/thinx/envseal');
+const FakeTransit = require('../fixtures/fake-transit.js');
 
 var expect = require('chai').expect;
 var envi = require("../_envi.json");
@@ -17,7 +19,7 @@ describe("API Env", function () {
     const redis_base = redis_client.createClient(Globals.redis_options());
     await redis_base.connect();
     redis = redis_base.legacy();
-    apienv = new APIEnv(redis);
+    apienv = new APIEnv(redis, new EnvSeal({ transit: new FakeTransit() })); // values are sealed; no OpenBao in specs
   });
 
   afterAll(() => {

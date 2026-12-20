@@ -4,6 +4,8 @@ const redis_client = require('redis');
 const expect = require('chai').expect;
 const Device = require("../../lib/thinx/device");
 const ApiKey = require("../../lib/thinx/apikey"); 
+const EnvSeal = require("../../lib/thinx/envseal");
+const FakeTransit = require("../fixtures/fake-transit.js");
 
 describe("Device", function () {
 
@@ -17,6 +19,7 @@ describe("Device", function () {
     await redis_base.connect();
     redis = redis_base.legacy();
     device = new Device(redis);
+    device.seal = new EnvSeal({ transit: new FakeTransit() }); // environment values are sealed; no OpenBao here
     APIKey = new ApiKey(redis);
   });
 
@@ -145,7 +148,32 @@ describe("Device", function () {
     device.edit(changes, (success, response) => {
       expect(success).to.equal(true);
       expect(response).to.be.an('object');
-      console.log("(03b) response", JSON.stringify(response, 2, null));
+      // the echoed change carries names and the mask only, never a value or ciphertext
+      expect(response.change.environment).to.deep.equal({ THINX_ENV_SSID: "*****", THINX_ENV_PASS: "*****", ENVIRONMENT: "*****" });
+      done();
+    });
+  }, 5000);
+
+  it("(03c) answers the environment masked and keeps a value sent back as the mask", function (done) {
+    device.envs(JRS.udid, (ok, masked) => {
+      expect(ok).to.equal(true);
+      expect(masked).to.deep.equal({ THINX_ENV_SSID: "*****", THINX_ENV_PASS: "*****", ENVIRONMENT: "*****" });
+      const changes = { udid: JRS.udid, environment: { THINX_ENV_SSID: "*****", THINX_ENV_PASS: "new-pass" } };
+      device.edit(changes, (success) => {
+        expect(success).to.equal(true);
+        device.envs(JRS.udid, (ok2, after) => {
+          expect(ok2).to.equal(true);
+          expect(after).to.deep.equal({ THINX_ENV_SSID: "*****", THINX_ENV_PASS: "*****" });
+          done();
+        });
+      });
+    });
+  }, 10000);
+
+  it("(03d) refuses the mask for a name with nothing stored and writes nothing", function (done) {
+    device.edit({ udid: JRS.udid, environment: { NEW_NAME: "*****" } }, (success, reason) => {
+      expect(success).to.equal(false);
+      expect(reason).to.equal("masked_value_not_stored");
       done();
     });
   }, 5000);
