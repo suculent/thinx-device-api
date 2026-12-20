@@ -76,7 +76,13 @@ describe("Sources", function () {
           }
           expect(rsuccess).to.equal(true);
           expect(rresponse).to.be.an('object');
-          done();
+          expect(rresponse.source_ids).to.deep.equal([source_id]);
+          // The removal must really drop it (the users/edit merge used to keep it).
+          sources.list(source.owner, (lsuccess, repos) => {
+            expect(lsuccess).to.equal(true);
+            expect(Object.keys(repos || {})).to.not.include(source_id);
+            done();
+          });
         });
       });
   }, 30000);
@@ -179,6 +185,14 @@ describe("Sources", function () {
 
   it("(12) should be able to remove sources from owner", function () {
     sources.removeSourcesFromOwner(owner, [source_id]);
+  });
+
+  it("(13) should treat only true and \"true\" as marked private", function () {
+    expect(Sources.markedPrivate(true)).to.equal(true);
+    expect(Sources.markedPrivate("true")).to.equal(true);
+    for (const value of [false, "false", undefined, null, 1, "yes", ""]) {
+      expect(Sources.markedPrivate(value)).to.equal(false);
+    }
   });
 
 });

@@ -54,7 +54,7 @@ Module._load = function (request, parent, isMain) {
   if (Object.prototype.hasOwnProperty.call(STUBS, request)) {
     try {
       return originalLoad.call(this, request, parent, isMain);
-    } catch (e) {
+    } catch {
       return STUBS[request];
     }
   }
