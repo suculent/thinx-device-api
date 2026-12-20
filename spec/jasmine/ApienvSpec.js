@@ -22,7 +22,13 @@ describe("API Env", function () {
     apienv = new APIEnv(redis, new EnvSeal({ transit: new FakeTransit() })); // values are sealed; no OpenBao in specs
   });
 
-  afterAll(() => {
+  // The values here are sealed by FakeTransit. Left in Redis under the shared spec
+  // owner, they would reach later specs that build with the real seal, which
+  // cannot open them and refuses the build (key_service_unavailable).
+  afterAll(async () => {
+    const revoke = (o, names) => new Promise((resolve) => apienv.revoke(o, names, () => resolve()));
+    await revoke(owner, ["sample-var-name", "sample-var-name-2"]);
+    await revoke("nonexistent-owner", ["sample-var-name"]);
     console.log(`🚸 [chai] <<< completed APIEnv spec`);
   });
 

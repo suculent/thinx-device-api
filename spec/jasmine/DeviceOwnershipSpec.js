@@ -645,7 +645,11 @@ describe("DeviceOwnershipSpec (quick 261003-t29)", function () {
         const ROUTES = [
             ["POST", "/api/device/detail", udidBody, (r) => expect(r.text).to.contain(ALIAS_A)],
             ["POST", "/api/v2/device", udidBody, (r) => expect(r.text).to.contain(ALIAS_A)],
-            ["POST", "/api/device/envs", udidBody, (r) => expect(r.text).to.contain(ENV_SENTINEL)],
+            // The owner gets the names with masked values; the stored value never leaves.
+            ["POST", "/api/device/envs", udidBody, (r) => {
+                expect(r.text).to.contain('"pass":"*****"');
+                expect(r.text.indexOf(ENV_SENTINEL), "no stored value for the owner either").to.equal(-1);
+            }],
             ["POST", "/api/device/edit", editBody, expectEdit],
             ["PUT", "/api/v2/device", editBody, expectEdit],
             ["POST", "/api/device/detach", udidBody, expectDetach],
