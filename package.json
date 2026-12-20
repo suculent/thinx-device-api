@@ -34,7 +34,7 @@
     "postpublish": "git push origin --tags",
     "split-tests": "if [ \"$CIRCLE_NODE_INDEX\" = \"0\" ]; then for f in ./spec/jasmine/ZZ*.js; do [ \"$f\" = ./spec/jasmine/ZZ-LogPagingCouchSpec.js ] || rm -f \"$f\"; done; fi; if [ \"$CIRCLE_NODE_INDEX\" = \"1\" ]; then ls ./spec/jasmine/*.js | grep -v 'ZZ' | xargs rm -f; fi",
     "test:csp": "node --test spec/node/StaticCsp.test.js",
-    "test:node": "node --test spec/node/StaticCsp.test.js spec/node/InstallLogRetentionCron.test.js spec/node/ThinxLogRetentionWrapper.test.js spec/node/TestScriptExitCode.test.js spec/node/CiPipelineGates.test.js spec/node/DeployKeyNames.test.js spec/node/GithookAndDeviceRetry.test.js spec/node/QueueFindNext.test.js",
+    "test:node": "node --test spec/node/StaticCsp.test.js spec/node/InstallLogRetentionCron.test.js spec/node/ThinxLogRetentionWrapper.test.js spec/node/TestScriptExitCode.test.js spec/node/CiPipelineGates.test.js spec/node/DeployKeyNames.test.js spec/node/GithookAndDeviceRetry.test.js spec/node/QueueFindNext.test.js spec/node/OwnerErrorResponses.test.js",
     "test:deploykeys": "node --test spec/node/DeployKeyNames.test.js"
   },
   "dependencies": {
@@ -52,6 +52,7 @@
     "commitlint": "^21.2.3",
     "connect-redis": "^9.0.0",
     "cookie-parser": "^1.4.7",
+    "croner": "^11.2.0",
     "dateformat": "^4.6.3",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.1",
@@ -68,7 +69,6 @@
     "nano": "^11.0.7",
     "newrelic": "14.5.1",
     "node-forge": "^1.4.5",
-    "node-schedule": "^2.1.2",
     "redis": "^5.8.2",
     "rollbar": "^2.26.5",
     "semver": "7.8.6",

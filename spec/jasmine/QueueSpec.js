@@ -25,7 +25,7 @@ describe("Queue", function () {
     afterAll(async () => {
         const keys = [mock_udid_1, mock_udid_2, mock_udid_3].map((udid) => "queue:" + udid);
         await Promise.all(keys.map((key) => new Promise((resolve) => redis.del(key, () => resolve()))));
-        if (queue_with_cron && queue_with_cron.schedule) queue_with_cron.schedule.cancel();
+        if (queue_with_cron && queue_with_cron.schedule) queue_with_cron.schedule.stop();
         console.log(`🚸 [chai] <<< completed Queue spec`);
     });
 

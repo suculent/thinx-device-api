@@ -82,3 +82,17 @@ test('redisCall also accepts a client that answers with a promise', async () => 
   const promiseClient = { keys: (pattern) => Promise.resolve([`${pattern}-x`]) };
   assert.deepEqual(await Queue.redisCall(promiseClient, 'keys', 'queue:*'), ['queue:*-x']);
 });
+
+test('cron() schedules the queue loop every 5 minutes and can be stopped', () => {
+  const q = queueWith(legacyRedis({}));
+  q.cron();
+  try {
+    const next = q.schedule.nextRun();
+    assert.ok(next instanceof Date);
+    assert.equal(next.getMinutes() % 5, 0);
+    assert.equal(next.getSeconds(), 0);
+  } finally {
+    q.schedule.stop();
+  }
+  assert.equal(q.schedule.isRunning(), false);
+});
