@@ -65,7 +65,7 @@
     "mkdirp": "^1.0.3",
     "moment-timezone": "0.6.0",
     "mongo-sanitize": "^1.1.0",
-    "mqtt": "^5.16.0",
+    "mqtt": "^5.18.0",
     "nano": "^11.0.7",
     "newrelic": "14.5.1",
     "node-forge": "^1.4.5",
