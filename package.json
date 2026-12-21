@@ -34,7 +34,7 @@
     "postpublish": "git push origin --tags",
     "split-tests": "if [ \"$CIRCLE_NODE_INDEX\" = \"0\" ]; then for f in ./spec/jasmine/ZZ*.js; do [ \"$f\" = ./spec/jasmine/ZZ-LogPagingCouchSpec.js ] || rm -f \"$f\"; done; fi; if [ \"$CIRCLE_NODE_INDEX\" = \"1\" ]; then ls ./spec/jasmine/*.js | grep -v 'ZZ' | xargs rm -f; fi",
     "test:csp": "node --test spec/node/StaticCsp.test.js",
-    "test:node": "node --test spec/node/StaticCsp.test.js spec/node/InstallLogRetentionCron.test.js spec/node/ThinxLogRetentionWrapper.test.js spec/node/TestScriptExitCode.test.js spec/node/CiPipelineGates.test.js spec/node/DeployKeyNames.test.js spec/node/GithookAndDeviceRetry.test.js",
+    "test:node": "node --test spec/node/StaticCsp.test.js spec/node/InstallLogRetentionCron.test.js spec/node/ThinxLogRetentionWrapper.test.js spec/node/TestScriptExitCode.test.js spec/node/CiPipelineGates.test.js spec/node/DeployKeyNames.test.js spec/node/GithookAndDeviceRetry.test.js spec/node/QueueFindNext.test.js spec/node/OwnerErrorResponses.test.js",
     "test:deploykeys": "node --test spec/node/DeployKeyNames.test.js"
   },
   "dependencies": {
@@ -42,7 +42,7 @@
     "@influxdata/influxdb-client-apis": "1.35.0",
     "@slack/rtm-api": "^7.0.4",
     "@slack/web-api": "^8.1.1",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "base-64": "^1.0.0",
     "bcrypt": "^6.0.0",
     "chai": "4.5.0",
@@ -52,6 +52,7 @@
     "commitlint": "^21.2.3",
     "connect-redis": "^9.0.0",
     "cookie-parser": "^1.4.7",
+    "croner": "^11.2.0",
     "dateformat": "^4.6.3",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.1",
@@ -64,11 +65,10 @@
     "mkdirp": "^1.0.3",
     "moment-timezone": "0.6.0",
     "mongo-sanitize": "^1.1.0",
-    "mqtt": "^5.16.0",
+    "mqtt": "^5.18.0",
     "nano": "^11.0.7",
     "newrelic": "14.5.1",
-    "node-forge": "^1.4.3",
-    "node-schedule": "^2.1.1",
+    "node-forge": "^1.4.5",
     "redis": "^5.8.2",
     "rollbar": "^2.26.5",
     "semver": "7.8.6",
@@ -87,16 +87,15 @@
     "yaml": "2.8.3"
   },
   "overrides": {
-    "undici@>=4.0.0 <8.12.2": "8.12.2",
     "fs-extra@<11.3.6": "11.3.6",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "ajv": "^6.15.0",
     "@commitlint/config-validator": {
       "ajv": "^8.0.0"
     },
     "@babel/core": "^7.29.7",
     "@hapi/wreck": "^18.1.1",
-    "form-data": "^4.0.6",
+    "form-data": "^4.0.7",
     "joi": "^17.13.9",
     "istanbul-lib-processinfo": {
       "uuid": "^11.1.1"
@@ -118,8 +117,8 @@
     "fileset": "2.0.3",
     "flat": "5.0.2",
     "glob": {
-      ".": "11.1.0",
-      "minimatch": "^10.2.6"
+      ".": "14.0.9",
+      "minimatch": "^11.0.19"
     },
     "jose": "4.11.2",
     "js-yaml": "^4.3.0",
@@ -144,25 +143,29 @@
     "tunnel-agent": "0.6.0",
     "ws": "$ws",
     "yargs-parser": "21.1.1",
-    "eslint": {
-      "minimatch": "^10.2.6"
-    },
-    "@eslint/config-array": {
-      "minimatch": "^10.2.6"
-    }
+    "undici@>=4.0.0 <8.14.1": "8.14.1",
+    "engine.io": "^6.6.13",
+    "cross-spawn": "^7.1.2",
+    "tar-fs@<2.1.6": "2.1.6",
+    "picomatch@>=4.0.0 <4.0.7": "4.0.7",
+    "semver@>=6.0.0 <6.3.2": "6.3.2",
+    "semver@>=5.0.0 <5.7.3": "5.7.3",
+    "qs": "^6.17.2",
+    "es-toolkit": "^1.54.0",
+    "minimatch@>=7.0.0 <11.0.8": "^11.0.19",
+    "@opentelemetry/core": "2.12.2"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^19.8.1",
     "assert": "^2.0.0",
-    "eslint": "^10.1.0",
+    "eslint": "^10.17.0",
     "eslint-config-jquery": "^3.0.2",
     "expect": "^30.2.0",
     "grunt": "^1.2.1",
     "jasmine": "^5.12.0",
     "jasmine-core": "^5.12.1",
     "jest-junit": "^16.0.0",
-    "jshint": "^2.13.4",
     "karma": "6.4.4",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",

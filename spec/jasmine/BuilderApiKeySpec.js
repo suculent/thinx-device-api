@@ -37,6 +37,8 @@ const Platform = require("../../lib/thinx/platform");
 const BuildLog = require("../../lib/thinx/buildlog");
 const InfluxConnector = require("../../lib/thinx/influx");
 const envi = require("../_envi.json");
+const EnvSeal = require("../../lib/thinx/envseal");
+const FakeTransit = require("../fixtures/fake-transit.js");
 
 const OWNER = envi.oid;
 const OTHER = sha256("vep-other-owner");
@@ -291,6 +293,8 @@ describe("BuilderApiKey (quick 261003-vep)", function () {
       builder.notify = (...a) => notified.push(a[3]);
       const dev = { udid: UDID_D, owner: OWNER, platform: "arduino:esp8266" };
       if (Object.prototype.hasOwnProperty.call(options, "lastkey")) dev.lastkey = options.lastkey;
+      if (Object.prototype.hasOwnProperty.call(options, "environment")) dev.environment = options.environment;
+      if (options.seal) builder.seal = options.seal;
       builder.devicelib = { get: (udid, cb) => cb(null, dev) };
 
       const BUILD_PATH = fs.mkdtempSync(path.join(tmp, "build-"));
@@ -303,7 +307,7 @@ describe("BuilderApiKey (quick 261003-vep)", function () {
       builder.prefetchPrivate = async () => true;
       builder.runGitCommand = () => "1";
       builder.getTag = () => "1.0";
-      builder.apienv = { list: (owner, cb) => cb(true, {}) };
+      builder.apienv = options.apienv || { list: (owner, cb) => cb(true, {}) };
 
       const calls = [];
       const run = async () => {
@@ -389,6 +393,41 @@ describe("BuilderApiKey (quick 261003-vep)", function () {
         expectNoSecrets(lines);
       });
     }
+
+    // device.environment and owner values are Transit ciphertext at rest (lib/thinx/envseal.js).
+    describe("sealed environment", function () {
+
+      it("opens a sealed device environment for the header and environment.json", async function () {
+        const transit = new FakeTransit();
+        const seal = new EnvSeal({ transit });
+        const environment = { THINX_ENV_SSID: await seal.seal("vep-sealed-ssid"), THINX_ENV_PASS: await seal.seal("vep-sealed-pass") };
+        const h = harness({ ["ak:" + OWNER]: ownerStore() }, { lastkey: HASH_D, environment, seal });
+        await h.run();
+        expectStarted(h);
+        const json = h.buildJson();
+        expect(json.THINX_ENV_SSID === "vep-sealed-ssid", "the header has the opened SSID").to.equal(true);
+        expect(json.THINX_ENV_PASS === "vep-sealed-pass", "the header has the opened password").to.equal(true);
+        expect(transit.calls.decrypt).to.equal(2);
+      });
+
+      it("refuses the build with key_service_unavailable when the device environment cannot be opened", async function () {
+        const seal = new EnvSeal({ transit: new FakeTransit() });
+        const environment = { THINX_ENV_PASS: await seal.seal("vep-sealed-pass") };
+        const down = new EnvSeal({ transit: new FakeTransit({ failReason: "sealed", failOps: ["decrypt"] }) });
+        const h = harness({ ["ak:" + OWNER]: ownerStore() }, { lastkey: HASH_D, environment, seal: down });
+        await h.run();
+        expect(h.calls).to.deep.equal([[false, "key_service_unavailable"]]);
+        expect(h.buildJson(), "thinx_build.json").to.equal(null);
+      });
+
+      it("refuses the build with key_service_unavailable when the owner's values cannot be opened", async function () {
+        const apienv = { list: (owner, cb) => cb(true, ["THINX_ENV_PASS"]), values: (owner, cb) => cb(false, {}) };
+        const h = harness({ ["ak:" + OWNER]: ownerStore() }, { lastkey: HASH_D, apienv });
+        await h.run();
+        expect(h.calls).to.deep.equal([[false, "key_service_unavailable"]]);
+        expect(h.buildJson(), "thinx_build.json").to.equal(null);
+      });
+    });
   });
 
   describe("VEP create: APIKey#create refuses duplicates", function () {

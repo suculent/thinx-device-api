@@ -420,7 +420,9 @@ describe("Check-in path crash and hang bugs (quick 261004-tgg)", function () {
             await settle(calls);
             expect(calls.length, "answers").to.equal(1);
             expect(calls[0][0]).to.equal(true);
-            expect(calls[0][1].pass === ENV_VALUE, "environment answered").to.equal(true);
+            // Names only: every value comes back masked, never the stored one.
+            expect(calls[0][1].pass === "*****", "environment answered masked").to.equal(true);
+            expect(JSON.stringify(calls[0][1]).indexOf(ENV_VALUE), "no stored value").to.equal(-1);
             expect(linesWith("envs_read_failed"), "reason lines").to.equal(0);
         });
     });

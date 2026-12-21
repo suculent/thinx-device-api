@@ -1,38 +1,26 @@
 const expect = require('chai').expect;
 const Devices = require("../../lib/thinx/devices");
 
+// Device environment values are OpenBao Transit ciphertext at rest (lib/thinx/envseal.js),
+// so the device list answers every name with the same mask and never a value or a part of one.
 describe("Devices#maskedEnvironment", function () {
 
   const mask = (environment) => Devices.prototype.maskedEnvironment.call({}, { environment: environment });
 
-  it("masks the legacy ssid/pass keys, keeping two characters", function () {
-    expect(mask({ ssid: "ExampleNet", pass: "hunter22" })).to.deep.equal({ ssid: "Ex*****", pass: "hu*****" });
+  it("masks every value, WiFi or not, completely", function () {
+    const out = mask({ ssid: "ExampleNet", pass: "hunter22", console: "true", THINX_ENV_SSID: "vault:v1:abcd", PASSTHROUGH: "on" });
+    expect(out).to.deep.equal({ ssid: "*****", pass: "*****", console: "*****", THINX_ENV_SSID: "*****", PASSTHROUGH: "*****" });
   });
 
-  it("masks THINX_ENV_SSID and THINX_ENV_PASS", function () {
-    const out = mask({ console: "true", THINX_ENV_SSID: "ExampleNet", THINX_ENV_PASS: "hunter22" });
-    expect(out).to.deep.equal({ console: "true", THINX_ENV_SSID: "Ex*****", THINX_ENV_PASS: "hu*****" });
-  });
-
-  it("masks other *_SSID / *_PASSWORD keys in any case", function () {
-    const out = mask({ wifi_ssid: "Home", MQTT_PASSWORD: "secret-value", Backup_Pass: "abcdef" });
-    expect(out).to.deep.equal({ wifi_ssid: "*****", MQTT_PASSWORD: "se*****", Backup_Pass: "ab*****" });
-  });
-
-  it("leaves keys that only contain the words untouched", function () {
-    const out = mask({ PASSTHROUGH: "on", SSID_LIST: "a,b", compass: "north", bypass_mode: "x" });
-    expect(out).to.deep.equal({ PASSTHROUGH: "on", SSID_LIST: "a,b", compass: "north", bypass_mode: "x" });
-  });
-
-  it("masks short and non-string values completely", function () {
-    expect(mask({ pass: "1234", ssid: 42, THINX_ENV_PASS: "" })).to.deep.equal({ pass: "*****", ssid: "*****", THINX_ENV_PASS: "*****" });
+  it("masks empty and non-string values too", function () {
+    expect(mask({ pass: "", ssid: 42, flag: true })).to.deep.equal({ pass: "*****", ssid: "*****", flag: "*****" });
   });
 
   it("does not modify the stored device environment", function () {
-    const dvc = { environment: { THINX_ENV_SSID: "ExampleNet", pass: "hunter22" } };
+    const dvc = { environment: { THINX_ENV_SSID: "vault:v1:abcd", pass: "hunter22" } };
     const out = Devices.prototype.maskedEnvironment.call({}, dvc);
     expect(out).to.not.equal(dvc.environment);
-    expect(dvc.environment).to.deep.equal({ THINX_ENV_SSID: "ExampleNet", pass: "hunter22" });
+    expect(dvc.environment).to.deep.equal({ THINX_ENV_SSID: "vault:v1:abcd", pass: "hunter22" });
   });
 
   it("returns an empty object for a missing or malformed environment", function () {

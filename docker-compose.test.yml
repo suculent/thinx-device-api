@@ -166,6 +166,7 @@ services:
       - 'CIRCLE_BUILD_NUM=${CIRCLE_BUILD_NUM}'
       - 'CIRCLE_WORKFLOW_ID=${CIRCLE_WORKFLOW_ID}'
       - 'CI_PULL_REQUEST=${CI_PULL_REQUEST}'
+      - 'CIRCLE_PULL_REQUEST=${CIRCLE_PULL_REQUEST}'
       # InfluxDB 2 started by the influxdb + influxdb-setup pair below. The
       # token is a throwaway for that ephemeral CI instance, never a
       # production credential (production reads the INFLUXDB_TOKEN secret).
@@ -314,7 +315,8 @@ services:
     volumes:
       - 'openbao-devtls:/openbao/file'
 
-  # One-shot setup, like influxdb-setup: the thinx-deploy-keys Transit key and
+  # One-shot setup, like influxdb-setup: the thinx-deploy-keys and thinx-owner-env
+  # (sealed environment values, lib/thinx/envseal.js) Transit keys and
   # the thinx-api AppRole with the production policy and role parameters
   # (thinx-swarm openbao/policies/thinx-api.hcl, scripts/openbao-bootstrap.sh).
   # role_id thinx-ci-bao-role and secret_id thinx-ci-bao-secret are CI
@@ -341,11 +343,16 @@ services:
         bao secrets enable transit >/dev/null &&
         bao write -f transit/keys/thinx-deploy-keys type=aes256-gcm96 exportable=false allow_plaintext_backup=false >/dev/null &&
         bao write transit/keys/thinx-deploy-keys/config deletion_allowed=false >/dev/null &&
+        bao write -f transit/keys/thinx-owner-env type=aes256-gcm96 exportable=false allow_plaintext_backup=false >/dev/null &&
+        bao write transit/keys/thinx-owner-env/config deletion_allowed=false >/dev/null &&
         bao auth enable approle >/dev/null &&
         printf '%s\n'
         'path "transit/encrypt/thinx-deploy-keys" {' '  capabilities = ["update"]' '}' ''
         'path "transit/decrypt/thinx-deploy-keys" {' '  capabilities = ["update"]' '}' ''
-        'path "transit/rewrap/thinx-deploy-keys" {' '  capabilities = ["update"]' '}'
+        'path "transit/rewrap/thinx-deploy-keys" {' '  capabilities = ["update"]' '}' ''
+        'path "transit/encrypt/thinx-owner-env" {' '  capabilities = ["update"]' '}' ''
+        'path "transit/decrypt/thinx-owner-env" {' '  capabilities = ["update"]' '}' ''
+        'path "transit/rewrap/thinx-owner-env" {' '  capabilities = ["update"]' '}'
         | bao policy write thinx-api - >/dev/null &&
         bao write auth/approle/role/thinx-api token_policies=thinx-api token_no_default_policy=true token_type=service
         token_ttl=20m token_max_ttl=1h secret_id_ttl=0 secret_id_num_uses=0 bind_secret_id=true >/dev/null &&

@@ -24,7 +24,7 @@ Module._load = function (request, parent, isMain) {
   if (request === 'axios') {
     try {
       return originalLoad.call(this, request, parent, isMain);
-    } catch (e) {
+    } catch {
       return { post: () => { throw new Error('axios stub: no network in this test'); } };
     }
   }

@@ -1,6 +1,8 @@
 let Globals = require('../../lib/thinx/globals');
 const redis_client = require('redis');
 const APIEnv = require('../../lib/thinx/apienv');
+const EnvSeal = require('../../lib/thinx/envseal');
+const FakeTransit = require('../fixtures/fake-transit.js');
 
 var expect = require('chai').expect;
 var envi = require("../_envi.json");
@@ -17,10 +19,16 @@ describe("API Env", function () {
     const redis_base = redis_client.createClient(Globals.redis_options());
     await redis_base.connect();
     redis = redis_base.legacy();
-    apienv = new APIEnv(redis);
+    apienv = new APIEnv(redis, new EnvSeal({ transit: new FakeTransit() })); // values are sealed; no OpenBao in specs
   });
 
-  afterAll(() => {
+  // The values here are sealed by FakeTransit. Left in Redis under the shared spec
+  // owner, they would reach later specs that build with the real seal, which
+  // cannot open them and refuses the build (key_service_unavailable).
+  afterAll(async () => {
+    const revoke = (o, names) => new Promise((resolve) => apienv.revoke(o, names, () => resolve()));
+    await revoke(owner, ["sample-var-name", "sample-var-name-2"]);
+    await revoke("nonexistent-owner", ["sample-var-name"]);
     console.log(`🚸 [chai] <<< completed APIEnv spec`);
   });
 

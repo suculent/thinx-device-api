@@ -43,6 +43,7 @@ const os = require("os");
 const path = require("path");
 const expect = require("chai").expect;
 const sha256 = require("sha256");
+const semverValid = (v) => require("semver").valid(v) !== null;
 
 const Plugins = require("../../lib/thinx/plugins");
 const Deployment = require("../../lib/thinx/deployment");
@@ -358,6 +359,26 @@ describe("Firmware lookup (quick 261004-liv)", function () {
                 expect(() => { result = deploy.hasUpdateAvailable(device(version)); }, "device " + JSON.stringify(version)).to.not.throw();
                 expect(result, "device " + JSON.stringify(version)).to.equal(false);
             }
+        });
+
+        // A device that reports W.X.Y.Z (mini-wst: APP_VERSION_SHORT.<commit count>) is
+        // collapsed the same way as the envelope, W.X.(Y+Z); it used to be "not comparable".
+        it("compares a 4-part device version collapsed like the envelope", function () {
+            envelope("mini-wst:v0.11.0");
+            expect(deploy.hasUpdateAvailable(device("0.10.0.199"))).to.equal(true);
+            expect(deploy.hasUpdateAvailable(device("v0.10.0.199"))).to.equal(true);
+            expect(deploy.hasUpdateAvailable(device("0.11.0.0"))).to.equal(false);
+            expect(deploy.hasUpdateAvailable(device("0.11.0.5"))).to.equal(false);
+        });
+
+        it("maps numeric device versions through the envelope rule", function () {
+            const deploy2 = new Deployment();
+            expect(deploy2.parseDeviceVersion("0.10.0.199")).to.equal("0.10.199");
+            expect(deploy2.parseDeviceVersion("1.2.3.4.5")).to.equal("1.2.12");
+            expect(deploy2.parseDeviceVersion("1.2")).to.equal("1.2.0");
+            expect(deploy2.parseDeviceVersion("0.11.0")).to.equal("0.11.0");
+            // a name prefix is not stripped from a device version
+            expect(semverValid(deploy2.parseDeviceVersion("thinx-lib-esp32-arduino:3.0.1"))).to.equal(false);
         });
 
         it("answers false when the device has no build envelope", function () {
