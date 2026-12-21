@@ -166,6 +166,7 @@ services:
       - 'CIRCLE_BUILD_NUM=${CIRCLE_BUILD_NUM}'
       - 'CIRCLE_WORKFLOW_ID=${CIRCLE_WORKFLOW_ID}'
       - 'CI_PULL_REQUEST=${CI_PULL_REQUEST}'
+      - 'CIRCLE_PULL_REQUEST=${CIRCLE_PULL_REQUEST}'
       # InfluxDB 2 started by the influxdb + influxdb-setup pair below. The
       # token is a throwaway for that ephemeral CI instance, never a
       # production credential (production reads the INFLUXDB_TOKEN secret).
