@@ -871,6 +871,9 @@ jobs:
         name: Running Unit and Integration Tests 
         command: |
           export ENVIRONMENT=test
+          # coveralls 3.x reads only the deprecated CI_PULL_REQUEST; CircleCI now
+          # sets CIRCLE_PULL_REQUEST. Prefer the current name, keep the old as fallback.
+          export CI_PULL_REQUEST="${CIRCLE_PULL_REQUEST:-$CI_PULL_REQUEST}"
           pwd
           docker compose up --build api | tee -ia ./test.log
           echo "Docker test complete."
